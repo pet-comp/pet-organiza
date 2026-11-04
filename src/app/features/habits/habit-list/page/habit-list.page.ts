@@ -95,7 +95,18 @@ export class HabitListPage implements OnInit {
     this.habits = this.habitService.getHabitsForDate(this.selectedDate);
   }
 
-  openModal(habit: HabitView) {
+  isSelectedDateToday(): boolean {
+    return this.habitService.isTodayDate(this.selectedDate);
+  }
+
+  async openModal(habit: HabitView) {
+    if (!this.isSelectedDateToday()) {
+      await this.habitService.showAlert(
+        'Atenção',
+        'Você só pode fazer check-in nos hábitos do dia de hoje.',
+      );
+      return;
+    }
     this.selectedHabit = habit;
     this.isModalOpen = true;
   }
@@ -105,11 +116,12 @@ export class HabitListPage implements OnInit {
     setTimeout(() => this.selectedHabit = null, 300);
   }
 
-  confirmAction() {
+  async confirmAction() {
     if (this.selectedHabit) {
-      this.habitService.toggleCheckIn(this.selectedHabit.id, this.selectedDate);
-      this.refreshHabits();
+      const habitId = this.selectedHabit.id;
       this.closeModal();
+      await this.habitService.toggleCheckIn(habitId, this.selectedDate);
+      this.refreshHabits();
     }
   }
 
@@ -120,11 +132,11 @@ export class HabitListPage implements OnInit {
     this.router.navigate(['/mainLayout/habit-create'], { queryParams: { id: habitId } });
   }
 
-  deleteHabit(habitId: string, event: Event) {
+  async deleteHabit(habitId: string, event: Event) {
     event.stopPropagation(); // Impede o modal de check-in de abrir junto!
 
     if (confirm('Tem certeza que deseja excluir permanentemente este hábito?')) {
-      this.habitService.deleteHabit(habitId);
+      await this.habitService.deleteHabit(habitId);
       this.refreshHabits(); // Atualiza a lista na tela instantaneamente
     }
   }

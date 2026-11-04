@@ -6,6 +6,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { HabitService } from '../services/habit.service';
 import { OrganizaInputComponent } from 'src/app/shared/components/organiza-input/organiza-input.component';
 import { OrganizaButtonComponent } from 'src/app/shared/components/organiza-button/organiza-button.component';
+import { getLocalTodayString } from 'src/app/core/utils/date.utils';
 
 @Component({
   selector: 'app-habit-create',
@@ -51,14 +52,18 @@ export class HabitCreatePage implements OnInit {
   ) { }
 
   ngOnInit() {
-    this.completionTargetDate = new Date().toISOString().split('T')[0];
+    this.completionTargetDate = getLocalTodayString();
 
     // Verifica se veio um ID na URL para modo edição
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.subscribe(async params => {
       if (params['id']) {
         this.editingHabitId = params['id'];
         // Passamos diretamente o parâmetro garantido da URL
-        const habit = this.habitService.getHabitById(params['id']);
+        let habit = this.habitService.getHabitById(params['id']);
+        if (!habit) {
+          await this.habitService.carregarDados();
+          habit = this.habitService.getHabitById(params['id']);
+        }
 
         if (habit) {
           // Preenche o formulário com as informações do hábito existente
@@ -74,6 +79,11 @@ export class HabitCreatePage implements OnInit {
             this.selectedFrequency = habit.frequency as any;
           }
           this.completionType = habit.completionType;
+          if (habit.completionType === 'numero' && habit.completionTarget !== undefined) {
+            this.completionTargetNumber = Number(habit.completionTarget) || 100;
+          } else if (habit.completionType === 'data' && habit.completionTarget) {
+            this.completionTargetDate = String(habit.completionTarget);
+          }
           this.notificationEnabled = habit.notificationEnabled;
           this.notificationTime = habit.notificationTime || '07:00';
         }
@@ -151,8 +161,11 @@ export class HabitCreatePage implements OnInit {
         existingHabit.frequency = this.selectedFrequency === 'personalizada' ? 'semanal' : this.selectedFrequency;
         existingHabit.customDays = this.selectedFrequency === 'personalizada' ? [...this.customDays] : [];
         existingHabit.completionType = this.completionType;
+        existingHabit.completionTarget = this.completionType === 'numero' ? this.completionTargetNumber : this.completionTargetDate;
         existingHabit.notificationEnabled = this.notificationEnabled;
         existingHabit.notificationTime = this.notificationTime;
+
+        await this.habitService.updateHabit(existingHabit);
       }
     } else {
       // MODO CRIAÇÃO PADRÃO: Cria um novo registro mestre
@@ -168,7 +181,7 @@ export class HabitCreatePage implements OnInit {
         completionTarget: this.completionType === 'numero' ? this.completionTargetNumber : this.completionTargetDate,
         notificationEnabled: this.notificationEnabled,
         notificationTime: this.notificationTime,
-        createdAt: new Date().toISOString().split('T')[0],
+        createdAt: getLocalTodayString(),
         checkIns: []
       });
     }

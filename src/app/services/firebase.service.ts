@@ -384,26 +384,159 @@ export class FirebaseService {
   async criarHabito(
     uid: string,
     habito: {
-      title: string; 
-      color: string; 
+      title: string;
+      color: string;
       lightColor: string;
-      type: string; 
+      type: string;
       frequency: string;
       customDays?: number[];
-      completionType: string; 
+      completionType: string;
       completionTarget: string | number | undefined;
-      notificationEnabled: boolean; 
+      notificationEnabled: boolean;
       notificationTime?: string;
       createdAt: string;
       checkIns: string[];
     },
-  ) {
+  ): Promise<string> {
     return runInInjectionContext(this.injector, async () => {
       const habitRef = collection(this.firestore, 'users', uid, 'habits');
-      await addDoc(habitRef, {
+      const docRef = await addDoc(habitRef, {
         ...habito,
+        currentStreak: 0,
+        record: 0,
+        progressPercentage: 0,
+        concluido: false,
+        recompensasPagas: [],
       });
+      return docRef.id;
     });
   }
 
+  async atualizarHabito(
+    uid: string,
+    habitId: string,
+    dados: Record<string, any>,
+  ): Promise<void> {
+    return runInInjectionContext(this.injector, async () => {
+      const habitRef = doc(this.firestore, 'users', uid, 'habits', habitId);
+      await updateDoc(habitRef, dados);
+    });
+  }
+
+  async deletarHabito(uid: string, habitId: string): Promise<void> {
+    return runInInjectionContext(this.injector, async () => {
+      const habitRef = doc(this.firestore, 'users', uid, 'habits', habitId);
+      await deleteDoc(habitRef);
+    });
+  }
+
+  async checkInHabito(
+    uid: string,
+    habitId: string,
+    dadosCheckIn: {
+      dataCheckIn: string;
+      checkIns: string[];
+      streak: number;
+      record: number;
+      progressPercentage: number;
+      concluido: boolean;
+    },
+  ): Promise<{ arestasRecebidas: number; recompensaPaga: boolean }> {
+    return runInInjectionContext(this.injector, async () => {
+      const hoje = getLocalTodayString();
+      if (dadosCheckIn.dataCheckIn !== hoje) {
+        throw new Error(
+          'O check-in só pode ser realizado nos hábitos do dia de hoje.',
+        );
+      }
+
+      const habitRef = doc(this.firestore, 'users', uid, 'habits', habitId);
+      const habitSnap = await getDoc(habitRef);
+
+      if (!habitSnap.exists()) {
+        throw new Error('Hábito não encontrado.');
+      }
+
+      const habitData = habitSnap.data();
+      const recompensasPagas: string[] = Array.isArray(
+        habitData['recompensasPagas'],
+      )
+        ? [...habitData['recompensasPagas']]
+        : [];
+
+      const recompensaJaPagaHoje = recompensasPagas.includes(hoje);
+      let arestasRecebidas = 0;
+
+      if (!recompensaJaPagaHoje) {
+        const streakValido = Math.max(1, dadosCheckIn.streak);
+        arestasRecebidas = Math.min(5, 1 * streakValido);
+        recompensasPagas.push(hoje);
+
+        if (arestasRecebidas > 0) {
+          const userRef = doc(this.firestore, 'users', uid);
+          const userSnap = await getDoc(userRef);
+          const arestasAtuais = userSnap.exists()
+            ? (userSnap.data()['arestas'] ?? 0)
+            : 0;
+
+          await setDoc(
+            userRef,
+            { arestas: arestasAtuais + arestasRecebidas },
+            { merge: true },
+          );
+        }
+      }
+
+      await updateDoc(habitRef, {
+        checkIns: dadosCheckIn.checkIns,
+        currentStreak: dadosCheckIn.streak,
+        record: dadosCheckIn.record,
+        progressPercentage: dadosCheckIn.progressPercentage,
+        concluido: dadosCheckIn.concluido,
+        recompensasPagas,
+      });
+
+      return {
+        arestasRecebidas,
+        recompensaPaga: !recompensaJaPagaHoje,
+      };
+    });
+  }
+
+  async desfazerCheckInHabito(
+    uid: string,
+    habitId: string,
+    dadosCheckIn: {
+      dataCheckIn: string;
+      checkIns: string[];
+      streak: number;
+      record: number;
+      progressPercentage: number;
+      concluido: boolean;
+    },
+  ): Promise<void> {
+    return runInInjectionContext(this.injector, async () => {
+      const hoje = getLocalTodayString();
+      if (dadosCheckIn.dataCheckIn !== hoje) {
+        throw new Error(
+          'O check-in só pode ser alterado nos hábitos do dia de hoje.',
+        );
+      }
+
+      const habitRef = doc(this.firestore, 'users', uid, 'habits', habitId);
+      const habitSnap = await getDoc(habitRef);
+
+      if (!habitSnap.exists()) {
+        throw new Error('Hábito não encontrado.');
+      }
+
+      await updateDoc(habitRef, {
+        checkIns: dadosCheckIn.checkIns,
+        currentStreak: dadosCheckIn.streak,
+        record: dadosCheckIn.record,
+        progressPercentage: dadosCheckIn.progressPercentage,
+        concluido: dadosCheckIn.concluido,
+      });
+    });
+  }
 }
