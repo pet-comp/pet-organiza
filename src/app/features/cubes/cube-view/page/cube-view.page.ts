@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { IonicModule, NavController } from '@ionic/angular';
 import { Router } from '@angular/router';
 import { OrganizaButtonComponent } from 'src/app/shared/components/organiza-button/organiza-button.component';
-import { Cube } from 'src/app/core/models/cube.model';
+import { Cube, usarImagemPadrao } from 'src/app/core/models/cube.model';
 
 @Component({
   selector: 'app-cube-view',
@@ -26,6 +26,10 @@ export class CubeViewPage implements OnInit {
     if (!this.cube && history.state && history.state.cube) {
       this.cube = history.state.cube as Cube;
     }
+  }
+
+  onImgError(event: Event) {
+    usarImagemPadrao(event);
   }
 
   goBack() {

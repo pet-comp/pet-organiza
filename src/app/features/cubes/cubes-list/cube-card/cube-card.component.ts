@@ -1,7 +1,7 @@
 import { Component, OnInit, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IonicModule } from '@ionic/angular';
-import { Cube } from 'src/app/core/models/cube.model';
+import { Cube, usarImagemPadrao } from 'src/app/core/models/cube.model';
 
 @Component({
   selector: 'app-cube-card',
@@ -17,4 +17,7 @@ export class CubeCardComponent implements OnInit {
 
   ngOnInit() {}
 
+  onImgError(event: Event) {
+    usarImagemPadrao(event);
+  }
 }

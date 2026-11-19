@@ -1,9 +1,7 @@
 <div class="cube-item" [class.is-locked]="cube.locked">
-  <div class="cube-card" [class.raros-border]="cube.rarity === 'raros' && !cube.locked"
-    [class.epicos-border]="cube.rarity === 'epicos' && !cube.locked"
-    [class.lendarios-border]="cube.rarity === 'lendarios' && !cube.locked">
+  <div class="cube-card" [class]="cube.locked ? '' : cube.rarity + '-border'">
     <img [src]="cube.locked ? 'assets/cubes/locked_cube.svg' : cube.img" [alt]="cube.locked ? 'Bloqueado' : cube.name"
-      class="cube-img" [class.locked-cube-img]="cube.locked">
+      class="cube-img" [class.locked-cube-img]="cube.locked" (error)="onImgError($event)">
     <span class="cube-name" *ngIf="!cube.locked">{{ cube.name }}</span>
     <div class="xp-container" *ngIf="!cube.locked">
       <div class="xp-header">

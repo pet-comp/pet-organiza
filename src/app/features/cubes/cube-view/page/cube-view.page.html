@@ -5,13 +5,13 @@
       <ion-icon name="chevron-back" class="back-icon" (click)="goBack()"></ion-icon>
       <div class="titles">
         <h1>{{ cube.name }}</h1>
-        <p>Raridade: {{ cube.rarity }}</p>
+        <p>Raridade: {{ cube.rarityName }}</p>
       </div>
     </div>
 
     <div class="cube-image-area">
       <div class="{{cube.rarity}}-glow-effect-bg"></div>
-      <img [src]="cube.img" [alt]="cube.name" class="cube-img">
+      <img [src]="cube.img" [alt]="cube.name" class="cube-img" (error)="onImgError($event)">
     </div>
 
     <div class="xp-container">
@@ -38,7 +38,7 @@
         <p>{{ cube.dateAcquired || 'Não obtido' }}</p>
       </div>
 
-      <div class="detail-row">
+      <div class="detail-row" *ngIf="cube.buff">
         <h2>Bônus:</h2>
         <p>{{ cube.buff }}</p>
       </div>

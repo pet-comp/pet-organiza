@@ -1,3 +1,17 @@
+// Brilho giratório atrás do cubo (cor muda por raridade)
+@mixin glow-effect($color) {
+  position: absolute;
+  top: -140px;
+  left: -140px;
+  width: 400px;
+  height: 400px;
+  -webkit-mask: radial-gradient(150px circle at center, #000 70%, transparent 100%);
+  mask: radial-gradient(150px circle at center, #000 70%, transparent 100%);
+  background: repeating-conic-gradient($color 0 20deg, transparent 20deg 40deg);
+  animation: spinGlow 10s linear infinite;
+  z-index: 0;
+}
+
 .page-title {
   color: #0d6b38;
   font-weight: 800;
@@ -73,8 +87,6 @@
   .m-bold {
     font-family: "Montserrat Bold";
   }
-
-
 }
 
 .unlock-btn {
@@ -97,6 +109,11 @@
 
   &:active {
     opacity: 0.8;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 }
 
@@ -152,6 +169,60 @@
   }
 }
 
+// Seções de coleção (aba "Todos")
+.collection-progress {
+  text-align: center;
+  margin: 0 0 16px 0;
+  color: #155724;
+  font-family: "Montserrat Medium";
+  font-size: 14px;
+}
+
+.collection-complete {
+  text-align: center;
+  margin: -8px 0 16px 0;
+  color: #0d6b38;
+  font-family: "Montserrat Bold";
+  font-size: 14px;
+}
+
+.collection-section {
+  margin-bottom: 8px;
+}
+
+.collection-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 4px 6px 4px;
+}
+
+.collection-title {
+  margin: 0;
+  color: #0d6b38;
+  font-family: "Montserrat Bold";
+  font-size: 18px;
+}
+
+.collection-count {
+  background: #d4edda;
+  color: #155724;
+  font-family: "Montserrat Bold";
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 12px;
+
+  &.complete {
+    background: #0d6b38;
+    color: #ffffff;
+  }
+
+  &.exclusive {
+    background: #e5e7eb;
+    color: #6b7280;
+  }
+}
+
 .custom-overlay {
   position: fixed;
   top: 0;
@@ -202,95 +273,69 @@
       font-size: 14px;
       letter-spacing: 1.5px;
 
-      &.comuns-text {
+      &.comum-text {
         font-family: "Montserrat Bold";
         color: #676f7e;
       }
 
-      &.raros-text {
+      &.raro-text {
         font-family: "Montserrat Bold";
         color: #3c82f6;
       }
 
-      &.epicos-text {
+      &.epico-text {
         font-family: "Montserrat Bold";
         color: #a855f7;
       }
 
-      &.lendarios-text {
+      &.lendario-text {
         font-family: "Montserrat Bold";
         color: #f59e0b;
+      }
+
+      &.dev-text {
+        font-family: "Montserrat Bold";
+        color: #14b8a6;
       }
 
       &.unlock-message {
         font-family: "Montserrat Bold";
         color: #0d6b38;
       }
+
+      &.collection-message {
+        font-family: "Montserrat Bold";
+        color: #0d6b38;
+        font-size: 13px;
+      }
+
+      &.collection-name {
+        font-family: "Montserrat Medium";
+        color: #6b7280;
+        font-size: 12px;
+        margin-top: 4px;
+      }
     }
   }
 
-  .comuns-glow-effect-bg {
-    position: absolute;
-    top: -140px;
-    left: -140px;
-    width: 400px;
-    height: 400px;
-    -webkit-mask: radial-gradient(150px circle at center, #000 70%, transparent 100%);
-    mask: radial-gradient(150px circle at center, #000 70%, transparent 100%);
-
-    background:
-      repeating-conic-gradient(rgba(255, 255, 255, 0.4) 0 20deg,
-        transparent 20deg 40deg);
-    animation: spinGlow 10s linear infinite;
-    z-index: 0;
+  .comum-glow-effect-bg {
+    @include glow-effect(rgba(255, 255, 255, 0.4));
   }
 
-  .raros-glow-effect-bg {
-    position: absolute;
-    top: -140px;
-    left: -140px;
-    width: 400px;
-    height: 400px;
-    -webkit-mask: radial-gradient(150px circle at center, #000 70%, transparent 100%);
-    mask: radial-gradient(150px circle at center, #000 70%, transparent 100%);
-
-    background:
-      repeating-conic-gradient(rgba(144, 202, 249, 0.4) 0 20deg,
-        transparent 20deg 40deg);
-    animation: spinGlow 10s linear infinite;
-    z-index: 0;
+  .raro-glow-effect-bg {
+    @include glow-effect(rgba(144, 202, 249, 0.4));
   }
 
-  .epicos-glow-effect-bg {
-    position: absolute;
-    top: -140px;
-    left: -140px;
-    width: 400px;
-    height: 400px;
-    -webkit-mask: radial-gradient(150px circle at center, #000 70%, transparent 100%);
-    mask: radial-gradient(150px circle at center, #000 70%, transparent 100%);
-
-    background:
-      repeating-conic-gradient(rgba(206, 147, 216, 0.4) 0 20deg,
-        transparent 20deg 40deg);
-    animation: spinGlow 10s linear infinite;
-    z-index: 0;
+  .epico-glow-effect-bg {
+    @include glow-effect(rgba(206, 147, 216, 0.4));
   }
 
-  .lendarios-glow-effect-bg {
-    position: absolute;
-    top: -140px;
-    left: -140px;
-    width: 400px;
-    height: 400px;
-    -webkit-mask: radial-gradient(150px circle at center, #000 70%, transparent 100%);
-    mask: radial-gradient(150px circle at center, #000 70%, transparent 100%);
+  .lendario-glow-effect-bg {
+    @include glow-effect(rgba(255, 224, 130, 0.4));
+  }
 
-    background:
-      repeating-conic-gradient(rgba(255, 224, 130, 0.4) 0 20deg,
-        transparent 20deg 40deg);
-    animation: spinGlow 10s linear infinite;
-    z-index: 0;
+  .dev-glow-effect-bg {
+    @include glow-effect(rgba(94, 234, 212, 0.4));
   }
 
   .animated-cube-img {
@@ -331,8 +376,6 @@
   font-family: "Montserrat Bold";
   color: #0d6b38;
 }
-
-
 
 @keyframes popIn {
   0% {
@@ -459,6 +502,42 @@
       width: 100%;
       margin-top: auto;
     }
+  }
+}
+
+// Seção "Cubo Grátis!"
+.free-card {
+  background-color: #ffffff;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+
+  .free-cube-img {
+    width: 100px;
+    height: 100px;
+    object-fit: contain;
+  }
+
+  .free-cube-name {
+    font-family: "Montserrat Bold";
+    font-size: 16px;
+    color: #0d6b38;
+    margin: 8px 0 4px 0;
+  }
+
+  .free-deadline {
+    font-family: "Montserrat Medium";
+    font-size: 13px;
+    color: #6b7280;
+    margin: 0 0 12px 0;
+  }
+
+  .unlock-btn {
+    max-width: 220px;
   }
 }
 

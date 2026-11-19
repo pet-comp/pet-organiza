@@ -9,90 +9,110 @@
     <div class="balance-badge">
       <div class="balance-info">
         <img src="assets/edges.svg" alt="Arestas" class="edges-icon">
-        <span><span class="m-bold">Saldo:</span> {{ user()?.arestas || 0 }} arestas</span>
+        <span><span class="m-bold">Saldo:</span> {{ arestasSaldo }} arestas</span>
       </div>
     </div>
   </div>
 
-  <p class="cubes-box-title">Caixas de cubos</p>
+  <ion-text color="danger" *ngIf="erro">
+    <p class="ion-text-center">{{ erro }}</p>
+  </ion-text>
 
-  <div class="cubes-box-container">
+  <ion-text color="warning" *ngIf="!carregando && !config.roletaAtiva">
+    <p class="ion-text-center">A loja de cubos está temporariamente fechada.</p>
+  </ion-text>
 
-    <div class="box-card">
-      <p class="box-text">Caixa padrão</p>
-      <img src="assets/standart_cube_box.svg" alt="Cubo Padrão" class="box-card-image">
-      <p class="box-description">1 cubo aleatório</p>
-      <button class="unlock-btn" (click)="unlockCube()">
-        <p class="button-text">Comprar caixa:</p>
-        <div class="edges-container"><img src="assets/edges.svg" alt="Arestas" class="edges-inlinetext-icon">12
-        </div>
-      </button>
-    </div>
-
-    <div class="box-card">
-      <p class="box-text">Caixa grande</p>
-      <img src="assets/large_cube_box.svg" alt="Cubo Grande" class="box-card-image">
-      <p class="box-description">10 cubos aleatórios</p>
-      <button class="unlock-btn" (click)="buyLargeBox()">
-        <p class="button-text">Comprar caixa:</p>
-        <div class="edges-container"><img src="assets/edges.svg" alt="Arestas" class="edges-inlinetext-icon">108
-        </div>
-      </button>
-    </div>
-
-    <div class="box-card">
-      <p class="box-text">Caixa premium</p>
-      <img src="assets/premium_cube_box.svg" alt="Cubo Premium" class="box-card-image">
-      <p class="box-description">Chances de raridades maiores</p>
-      <button class="unlock-btn" (click)="unlockCube(true)">
-        <p class="button-text">Comprar caixa:</p>
-        <div class="edges-container"><img src="assets/edges.svg" alt="Arestas" class="edges-inlinetext-icon">36
-        </div>
-      </button>
-    </div>
-
+  <div class="ion-text-center" *ngIf="carregando">
+    <ion-spinner name="crescent"></ion-spinner>
   </div>
 
-  <p class="cubes-box-title">Coleção de cubos</p>
+  <ng-container *ngIf="!carregando">
+    <!-- Seção "Cubo Grátis!": itens abertos agora que o jogador ainda não pegou -->
+    <ng-container *ngIf="itensGratis.length > 0">
+      <p class="cubes-box-title">Cubo Grátis!</p>
+      <div class="free-card" *ngFor="let item of itensGratis; trackBy: trackById">
+        <img [src]="item.cubo.img" [alt]="item.cubo.name" class="free-cube-img" (error)="onImgError($event)">
+        <p class="free-cube-name">{{ item.cubo.name }}</p>
+        <p class="free-deadline">Termina em {{ item.restante }}</p>
+        <button class="unlock-btn" (click)="resgatarGratis(item)"
+          [disabled]="resgatando || abrindo || !config.roletaAtiva">
+          <p class="button-text">Resgatar grátis</p>
+        </button>
+      </div>
+    </ng-container>
 
-  <ion-segment [(ngModel)]="selectedCategory" mode="md" class="custom-segment">
-    <ion-segment-button value="todos">
-      <ion-label>Todos</ion-label>
-    </ion-segment-button>
-    <ion-segment-button value="comuns">
-      <ion-label>Comuns</ion-label>
-    </ion-segment-button>
-    <ion-segment-button value="raros">
-      <ion-label>Raros</ion-label>
-    </ion-segment-button>
-    <ion-segment-button value="epicos">
-      <ion-label>Épicos</ion-label>
-    </ion-segment-button>
-    <ion-segment-button value="lendarios">
-      <ion-label>Lendários</ion-label>
-    </ion-segment-button>
-  </ion-segment>
+    <p class="cubes-box-title">Caixas de Cubos</p>
 
-  <ion-grid>
-    <ion-row>
-      <ion-col size="4" *ngFor="let cube of filteredCubes">
-        <app-cube-card [cube]="cube" (click)="navigateToCubeView(cube)"></app-cube-card>
-      </ion-col>
-    </ion-row>
-  </ion-grid>
+    <div class="cubes-box-container">
+      <div class="box-card" *ngFor="let caixa of caixas; trackBy: trackById">
+        <p class="box-text">{{ caixa.nome }}</p>
+        <img [src]="caixa.img" [alt]="caixa.nome" class="box-card-image">
+        <p class="box-description">{{ caixa.descricao }}</p>
+        <button class="unlock-btn" (click)="abrirCaixa(caixa)" [disabled]="abrindo || !config.roletaAtiva">
+          <p class="button-text">Comprar caixa:</p>
+          <div class="edges-container"><img src="assets/edges.svg" alt="Arestas" class="edges-inlinetext-icon">{{
+            caixa.preco }}
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <p class="cubes-box-title">Coleção de cubos</p>
+    <p class="collection-progress">{{ totalObtidos }}/{{ totalContados }} cubos coletados</p>
+    <p class="collection-complete" *ngIf="completo">Coleção 100% completa!</p>
+
+    <ion-segment [(ngModel)]="selectedCategory" mode="md" class="custom-segment">
+      <ion-segment-button *ngFor="let aba of abas; trackBy: trackById" [value]="aba.id">
+        <ion-label>{{ aba.nome }}</ion-label>
+      </ion-segment-button>
+    </ion-segment>
+
+    <!-- Aba "Todos": uma seção por coleção -->
+    <ng-container *ngIf="selectedCategory === 'todos'; else listaPorRaridade">
+      <section class="collection-section" *ngFor="let grupo of grupos; trackBy: trackById">
+        <div class="collection-header">
+          <h3 class="collection-title">{{ grupo.nome }}</h3>
+          <span class="collection-count" *ngIf="grupo.total > 0" [class.complete]="grupo.obtidos === grupo.total">
+            {{ grupo.obtidos }}/{{ grupo.total }}
+          </span>
+          <span class="collection-count exclusive" *ngIf="grupo.total === 0">Exclusivo</span>
+        </div>
+        <ion-grid>
+          <ion-row>
+            <ion-col size="4" *ngFor="let cube of grupo.cubos; trackBy: trackById">
+              <app-cube-card [cube]="cube" (click)="navigateToCubeView(cube)"></app-cube-card>
+            </ion-col>
+          </ion-row>
+        </ion-grid>
+      </section>
+    </ng-container>
+
+    <!-- Abas de raridade: lista simples -->
+    <ng-template #listaPorRaridade>
+      <ion-grid>
+        <ion-row>
+          <ion-col size="4" *ngFor="let cube of filteredCubes; trackBy: trackById">
+            <app-cube-card [cube]="cube" (click)="navigateToCubeView(cube)"></app-cube-card>
+          </ion-col>
+        </ion-row>
+      </ion-grid>
+    </ng-template>
+  </ng-container>
+
   <div class="custom-overlay" *ngIf="showUnlockCard && unlockedCube">
     <div class="unlock-card">
       <div class="cube-animation-wrapper">
         <div class="cube-image-container">
           <div [class]="unlockedCube.rarity + '-glow-effect-bg'"></div>
-          <img [src]="unlockedCube.img" [alt]="unlockedCube.name" class="animated-cube-img">
+          <img [src]="unlockedCube.img" [alt]="unlockedCube.name" class="animated-cube-img"
+            (error)="onImgError($event)">
         </div>
-        <p [class]="unlockedCube.rarity + '-text'">{{ unlockedCube.rarity === 'comuns' ? 'Comum' : unlockedCube.rarity
-          === 'raros' ? 'Raro' :
-          unlockedCube.rarity === 'epicos' ? 'Épico' : 'Lendário' }}</p>
+        <p [class]="unlockedCube.rarity + '-text'">{{ unlockedCube.rarityName }}</p>
         <p *ngIf="unlockedCubeLeveledUp" class="unlock-message">Subiu de nível!</p>
         <p *ngIf="unlockedCubeIsRepeated && !unlockedCubeLeveledUp" class="unlock-message">+100 XP</p>
         <p *ngIf="!unlockedCubeIsRepeated" class="unlock-message">Novo!🎉</p>
+        <p *ngIf="unlockedCubeNewCollection" class="collection-message">Nova coleção desbloqueada!</p>
+        <p class="collection-name">{{ unlockedCubeCollectionName }}</p>
         <div class="xp-bar-wrapper" *ngIf="unlockedCubeIsRepeated">
           <div class="xp-bar">
             <div class="xp-fill" [style.width]="unlockedCubeLeveledUp ? '100%' : (unlockedCube.xp / 1000) * 100 + '%' ">
