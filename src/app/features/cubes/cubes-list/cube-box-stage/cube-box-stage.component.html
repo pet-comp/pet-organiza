@@ -1,0 +1,15 @@
+<div class="stage" [class]="'stage ' + fase">
+  <div class="spotlight"></div>
+
+  <div class="centro">
+    <div class="box-wrap" (click)="tocar()">
+      <div class="box-glow"></div>
+      <img [src]="imagem" [alt]="nome" class="box-img" [class.pisca-a]="piscada > 0 && piscada % 2 === 1"
+        [class.pisca-b]="piscada > 0 && piscada % 2 === 0" (error)="onImgError($event)">
+    </div>
+
+    <p class="dica">{{ dica }}</p>
+  </div>
+
+  <div class="flash" *ngIf="fase === 'estourou'"></div>
+</div>

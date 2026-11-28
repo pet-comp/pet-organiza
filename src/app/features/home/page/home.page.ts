@@ -1,3 +1,4 @@
+
 import { Component, inject, OnInit, computed, signal } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { CommonModule } from '@angular/common';
@@ -16,6 +17,8 @@ export class HomePage implements OnInit {
   private authService = inject(AuthService);
 
   user = this.authService.currentUser;
+  avatarImageUrl = this.authService.avatarImageUrl;
+
   isClaiming = signal<boolean>(false);
 
   showDailyReward = computed(() => {

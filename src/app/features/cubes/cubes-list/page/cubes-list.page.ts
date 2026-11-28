@@ -1,10 +1,13 @@
-import { Component, OnDestroy, ViewChild } from '@angular/core';
+import { Component, ElementRef, isDevMode, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IonicModule, IonContent } from '@ionic/angular';
 import { Router } from '@angular/router';
 import { CubeCardComponent } from '../cube-card/cube-card.component';
 import { OrganizaButtonComponent } from 'src/app/shared/components/organiza-button/organiza-button.component';
+import { CubeBoxStageComponent } from '../cube-box-stage/cube-box-stage.component';
+import { BodyPortalDirective } from 'src/app/shared/directives/body-portal.directive';
+import { dispararConfete, movimentoReduzido, perfilConfete, vibrar } from 'src/app/core/utils/confetti';
 import { FirebaseService } from 'src/app/services/firebase.service';
 import {
   Cube,
@@ -50,7 +53,7 @@ interface CuboGratisView {
   templateUrl: './cubes-list.page.html',
   styleUrls: ['./cubes-list.page.scss'],
   standalone: true,
-  imports: [IonicModule, CommonModule, FormsModule, CubeCardComponent, OrganizaButtonComponent],
+  imports: [IonicModule, CommonModule, FormsModule, CubeCardComponent, OrganizaButtonComponent, CubeBoxStageComponent, BodyPortalDirective],
 })
 export class CubesListPage implements OnDestroy {
   @ViewChild(IonContent) content!: IonContent;
@@ -68,6 +71,22 @@ export class CubesListPage implements OnDestroy {
   unlockedCubeLeveledUp: boolean = false;
   unlockedCubeNewCollection: boolean = false;
   unlockedCubeCollectionName: string = '';
+
+  // Card "Quer mesmo comprar?" que aparece antes de cada compra de caixa
+  caixaParaConfirmar: CubeStoreItem | null = null;
+
+  // Palco da abertura da caixa (tela escura + holofote + 3 toques pra abrir).
+  palcoAberto: boolean = false;      // palco visível
+  palcoSaindo: boolean = false;      // palco esmaecendo por baixo do cubo que acabou de aparecer
+  aguardandoPalco: boolean = false;  // segura a fila de cubos até a caixa estourar
+  palcoImagem: string = '';
+  palcoNome: string = '';
+
+  // Revelação do cubo: 'cubo' (só o cubo na tela) -> 'confete' (confete estoura atrás dele)
+  // -> 'card' (aparece o card com raridade, XP, nome etc.)
+  fasePremio: 'cubo' | 'confete' | 'card' = 'card';
+  @ViewChild('cuboImg') cuboImgEl?: ElementRef<HTMLElement>;
+  @ViewChild('camadaConfete') camadaConfeteEl?: ElementRef<HTMLElement>;
 
   cubes: Cube[] = [];
   raridades: CubeRarityInfo[] = [];
@@ -91,6 +110,9 @@ export class CubesListPage implements OnDestroy {
   private ultimoResgate = new Map<string, number>();
   private relogio?: ReturnType<typeof setInterval>;
   private uid: string = '';
+  private timersRevelacao: ReturnType<typeof setTimeout>[] = [];
+  private timerPalco?: ReturnType<typeof setTimeout>;
+  private itemAtual: { cube: Cube; repeated: boolean; leveledUp: boolean; newCollection: boolean } | null = null;
 
   constructor(
     private router: Router,
@@ -107,10 +129,25 @@ export class CubesListPage implements OnDestroy {
 
   ionViewWillLeave() {
     this.pararRelogio();
+    this.fecharOverlays();
+  }
+
+  // Os overlays ficam montados no <body> (por cima do cabeçalho). Se o jogador sair da página com
+  // algum aberto (ex.: botão voltar), fecha tudo pra eles não ficarem por cima de outras telas.
+  private fecharOverlays() {
+    this.caixaParaConfirmar = null;
+    this.palcoAberto = false;
+    this.palcoSaindo = false;
+    this.aguardandoPalco = false;
+    this.showUnlockCard = false;
+    this.displayQueue = [];
+    this.limparTimersRevelacao();
   }
 
   ngOnDestroy() {
     this.pararRelogio();
+    this.limparTimersRevelacao();
+    if (this.timerPalco) clearTimeout(this.timerPalco);
   }
 
   // Reavalia janelas de evento e contadores a cada minuto enquanto a tela está aberta
@@ -176,7 +213,7 @@ export class CubesListPage implements OnDestroy {
         rarity: item.raridade,
         rarityName: this.getRarityName(item.raridade),
         category: item.categoria,
-        img: item.imagemUrl || CUBE_IMG_FALLBACK,
+        img: this.resolverImagem(item.id, item.imagemUrl),
         locked: !meu,
         xp: meu?.xpAtual ?? 0,
         level: meu?.nivel ?? 1,
@@ -184,6 +221,16 @@ export class CubesListPage implements OnDestroy {
         dateAcquired: meu ? this.formatarData(meu.obtidoEm) : undefined,
       };
     });
+  }
+
+  // Evita pedir ao servidor uma imagem que já se sabe que não existe (ex.: "assets/cubes/.svg",
+  // quando o cubo está no catálogo sem nome de arquivo). No modo dev, avisa qual cubo está assim.
+  private resolverImagem(id: string, url?: string | null): string {
+    const valida = !!url && !/(^|\/)\.(svg|png|jpe?g|webp)$/i.test(url.trim());
+    if (!valida && isDevMode()) {
+      console.warn(`[cubos] o cubo "${id}" está sem imagem válida no catálogo (imagemUrl = "${url ?? ''}")`);
+    }
+    return valida ? (url as string) : CUBE_IMG_FALLBACK;
   }
 
   // ---------- tipos de coleção ----------
@@ -446,6 +493,13 @@ export class CubesListPage implements OnDestroy {
       const resposta = await this.firebaseService.salvarAberturaCaixa(this.uid, caixa.id, sorteados);
       this.arestasSaldo = resposta.saldo;
 
+      // Compra confirmada: abre o palco e segura a fila de cubos até a caixa estourar.
+      this.palcoImagem = caixa.img;
+      this.palcoNome = caixa.nome;
+      this.palcoSaindo = false;
+      this.aguardandoPalco = true; // ligado antes de aplicar os resultados
+      this.palcoAberto = true;
+
       // coleções que o jogador já tinha antes desta compra (pra detectar coleção nova)
       const categoriasObtidas = this.categoriasJaObtidas();
       for (const r of resposta.resultados) {
@@ -471,6 +525,50 @@ export class CubesListPage implements OnDestroy {
     } finally {
       this.abrindo = false;
     }
+  }
+
+  // ---------- confirmação da compra ----------
+
+  get saldoDepoisDaCompra(): number {
+    return Math.max(0, this.arestasSaldo - (this.caixaParaConfirmar?.preco ?? 0));
+  }
+
+  get saldoInsuficiente(): boolean {
+    return !!this.caixaParaConfirmar && this.arestasSaldo < this.caixaParaConfirmar.preco;
+  }
+
+  pedirConfirmacao(caixa: CubeStoreItem) {
+    if (this.abrindo || !this.config.roletaAtiva) return;
+    this.erro = '';
+    this.caixaParaConfirmar = caixa;
+  }
+
+  cancelarCompra() {
+    if (this.abrindo) return; // compra em andamento: não dá pra cancelar
+    this.caixaParaConfirmar = null;
+  }
+
+  async confirmarCompra() {
+    const caixa = this.caixaParaConfirmar;
+    if (!caixa || this.abrindo) return;
+    // o card fica aberto ("Comprando...") até a compra terminar e o palco entrar por cima
+    await this.abrirCaixa(caixa);
+    this.caixaParaConfirmar = null;
+  }
+
+  // O palco avisa que a caixa estourou: libera a fila e o cubo aparece POR CIMA do palco,
+  // que esmaece por baixo dele (assim a página não aparece no meio da troca).
+  aoAbrirCaixa() {
+    this.aguardandoPalco = false;
+    this.showNextCubeFromQueue();
+
+    this.palcoSaindo = true;
+    if (this.timerPalco) clearTimeout(this.timerPalco);
+    this.timerPalco = setTimeout(() => {
+      this.palcoAberto = false;
+      this.palcoSaindo = false;
+      this.timerPalco = undefined;
+    }, 500);
   }
 
   // ---------- cubo grátis ----------
@@ -523,12 +621,13 @@ export class CubesListPage implements OnDestroy {
   ) {
     this.displayQueue.push({ cube, repeated, leveledUp, newCollection });
 
-    if (!this.showUnlockCard) {
+    if (!this.showUnlockCard && !this.aguardandoPalco) {
       this.showNextCubeFromQueue();
     }
   }
 
   showNextCubeFromQueue() {
+    if (this.aguardandoPalco) return; // o palco chama de novo quando a caixa estourar
     if (this.displayQueue.length > 0) {
       const next = this.displayQueue.shift();
       if (next) {
@@ -538,12 +637,99 @@ export class CubesListPage implements OnDestroy {
         this.unlockedCubeNewCollection = next.newCollection;
         this.unlockedCubeCollectionName = this.getCollectionName(next.cube.category);
         this.showUnlockCard = true;
+        this.iniciarRevelacao(next);
       }
     }
   }
 
+  // Sequência: 1) só o cubo aparece  2) o confete estoura atrás dele  3) o card aparece.
+  // Ajuste os tempos (ms) aqui.
+  private iniciarRevelacao(item: { cube: Cube; repeated: boolean; leveledUp: boolean; newCollection: boolean }) {
+    this.limparTimersRevelacao();
+    this.itemAtual = item;
+
+    if (movimentoReduzido()) {
+      this.fasePremio = 'card';
+      return;
+    }
+
+    this.fasePremio = 'cubo';
+    this.agendarRevelacao(() => this.soltarConfete(), 800);
+    this.agendarRevelacao(() => (this.fasePremio = 'card'), 1800);
+  }
+
+  private soltarConfete() {
+    if (this.fasePremio !== 'cubo' || !this.itemAtual) return;
+    this.fasePremio = 'confete';
+    this.celebrar(this.itemAtual.cube, this.itemAtual.repeated, this.itemAtual.leveledUp);
+  }
+
+  // Tocar na tela durante a sequência pula direto pro card
+  pularParaCard() {
+    if (this.fasePremio === 'card' || !this.showUnlockCard) return;
+    this.soltarConfete();
+    this.limparTimersRevelacao();
+    this.fasePremio = 'card';
+  }
+
+  private agendarRevelacao(acao: () => void, ms: number) {
+    this.timersRevelacao.push(setTimeout(acao, ms));
+  }
+
+  private limparTimersRevelacao() {
+    this.timersRevelacao.forEach((t) => clearTimeout(t));
+    this.timersRevelacao = [];
+  }
+
+  // Confete + vibração saindo de trás do cubo; quanto mais raro, maior a festa.
+  // Cubo repetido (só XP) ganha uma versão bem mais discreta.
+  private celebrar(cube: Cube, repetido: boolean, subiuNivel: boolean) {
+    const camada = this.camadaConfeteEl?.nativeElement;
+    const alvo = this.cuboImgEl?.nativeElement;
+    if (!this.showUnlockCard || !camada || !alvo) return;
+
+    // origem = centro do cubo, relativo à camada de confete
+    const area = camada.getBoundingClientRect();
+    const centro = alvo.getBoundingClientRect();
+    const origemX = (centro.left + centro.width / 2 - area.left) / area.width;
+    const origemY = (centro.top + centro.height / 2 - area.top) / area.height;
+
+    const perfil = perfilConfete(cube.rarity);
+    const discreto = repetido && !subiuNivel;
+    const grande = cube.rarity === 'epico' || cube.rarity === 'lendario';
+
+    vibrar(discreto ? 20 : cube.rarity === 'lendario' ? [60, 40, 60, 40, 120] : grande ? [50, 30, 80] : 30);
+
+    dispararConfete({
+      ...perfil,
+      quantidade: Math.round(perfil.quantidade * (discreto ? 0.4 : 1)),
+      container: camada,
+      origemX,
+      origemY,
+      velocidade: 13,
+    });
+
+    // épico e lendário: dois "canhões" laterais
+    if (grande && !discreto) {
+      const lateral = {
+        cores: perfil.cores,
+        quantidade: Math.round(perfil.quantidade / 2),
+        duracao: perfil.duracao,
+        container: camada,
+        origemY: 0.8,
+        espalhamento: 50,
+        velocidade: 20,
+      };
+      dispararConfete({ ...lateral, origemX: 0, angulo: 60 });
+      dispararConfete({ ...lateral, origemX: 1, angulo: 120 });
+    }
+  }
+
   closeUnlockAnimation() {
+    this.limparTimersRevelacao();
+    this.itemAtual = null;
     this.showUnlockCard = false;
+    this.fasePremio = 'card';
     this.unlockedCube = null;
     this.unlockedCubeIsRepeated = false;
     this.unlockedCubeLeveledUp = false;

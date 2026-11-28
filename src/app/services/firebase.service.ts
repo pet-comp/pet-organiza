@@ -1,39 +1,7 @@
-import {
-  Injectable,
-  inject,
-  Injector,
-  runInInjectionContext,
-} from '@angular/core';
-import {
-  Auth,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-} from '@angular/fire/auth';
-import {
-  Firestore,
-  doc,
-  setDoc,
-  getDoc,
-  updateDoc,
-  deleteDoc,
-  collection,
-  addDoc,
-  serverTimestamp,
-  getDocs,
-  runTransaction,
-} from '@angular/fire/firestore';
-import {
-  CubeCatalogItem,
-  CubeRarityInfo,
-  UserCube,
-  CubeOpenResult,
-  CubeOpenResponse,
-  CubeConfig,
-  CubeStoreItem,
-  CubeCollectionInfo,
-  CubeFreeItem,
-} from 'src/app/core/models/cube.model';
+import { Injectable, inject, Injector, runInInjectionContext, } from '@angular/core';
+import { Auth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, } from '@angular/fire/auth';
+import { Firestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, addDoc, serverTimestamp, getDocs, runTransaction, query, where, writeBatch, } from '@angular/fire/firestore';
+import { CubeCatalogItem, CubeRarityInfo, UserCube, CubeOpenResult, CubeOpenResponse, CubeConfig, CubeStoreItem, CubeCollectionInfo, CubeFreeItem, } from 'src/app/core/models/cube.model';
 import { getLocalTodayString, isPastDate } from '../core/utils/date.utils';
 
 @Injectable({
@@ -44,68 +12,112 @@ export class FirebaseService {
   private firestore = inject(Firestore);
   private injector = inject(Injector);
 
-  //Mecânicas de conta de usuário
-  async register(
-    nome: string,
-    username: string,
-    nascimento: string,
-    email: string,
-    senha: string,
-  ) {
+    // Mecânicas de conta de usuário
+  async register( nome: string, username: string, nascimento: string, email: string, senha: string,) {
     return runInInjectionContext(this.injector, async () => {
-      const usernameSnap = await getDoc(
-        doc(this.firestore, 'usernames', username.toLowerCase()),
+      const usernameNormalizado = username.trim().toLowerCase();
+
+      const usernamesRef = collection(this.firestore, 'usernames');
+      const usernameQuery = query(
+        usernamesRef,
+        where('username', '==', usernameNormalizado),
       );
-      if (usernameSnap.exists()) throw { code: 'username-already-in-use' };
+
+      const usernameSnap = await getDocs(usernameQuery);
+
+      if (!usernameSnap.empty) {
+        throw { code: 'username-already-in-use' };
+      }
 
       const userCredential = await createUserWithEmailAndPassword(
         this.auth,
         email,
         senha,
       );
-      const user = userCredential.user;
 
-      await setDoc(doc(this.firestore, 'users', user.uid), {
+      const user = userCredential.user;
+      const batch = writeBatch(this.firestore);
+
+      batch.set(doc(this.firestore, 'users', user.uid), {
         uid: user.uid,
-        nome,
-        username: username.toLowerCase(),
+        nome: nome.trim(),
+        username: usernameNormalizado,
         nascimento,
         email,
         primeiroAcesso: true,
         arestas: 0,
+        cuboEquipado: 'pet_cubo',
       });
 
-      await setDoc(doc(this.firestore, 'usernames', username.toLowerCase()), {
+      batch.set(doc(this.firestore, 'usernames', user.uid), {
         uid: user.uid,
+        username: usernameNormalizado,
         email,
       });
+      
+      // da cubo do pet de graça para user
+
+      const cuboRef = doc(
+        this.firestore,
+        `users/${user.uid}/cubos/pet_cubo`
+      );
+
+      batch.set(cuboRef, {
+        quantidade: 1,
+        xpAtual: 0,
+        nivel: 1,
+        obtidoEm: serverTimestamp(),
+        ultimoResgateEm: null
+      }); 
+
+      await batch.commit();
 
       return user;
     });
   }
 
-  async login(identificador: string, senha: string) {
+  async login( identificador: string, senha: string ) {
     return runInInjectionContext(this.injector, async () => {
-      let email = identificador;
+      let email = identificador.trim();
 
-      if (!identificador.includes('@')) {
-        const usernameSnap = await getDoc(
-          doc(this.firestore, 'usernames', identificador.toLowerCase()),
+      if (!email.includes('@')) {
+        const usernameNormalizado = email.toLowerCase();
+
+        const usernamesRef = collection(this.firestore, 'usernames');
+        const usernameQuery = query(
+          usernamesRef,
+          where('username', '==', usernameNormalizado),
         );
-        if (!usernameSnap.exists()) throw { code: 'username-not-found' };
 
-        email = usernameSnap.data()['email'];
+        const usernameSnap = await getDocs(usernameQuery);
+
+        if (usernameSnap.empty) {
+          throw { code: 'username-not-found' };
+        }
+
+        email = usernameSnap.docs[0].data()['email'];
       }
+
       return signInWithEmailAndPassword(this.auth, email, senha);
     });
   }
 
-  async usernameDisponivel(username: string): Promise<boolean> {
+  async usernameDisponivel( username: string, uidAtual?: string, ): Promise<boolean> {
     return runInInjectionContext(this.injector, async () => {
-      const snap = await getDoc(
-        doc(this.firestore, 'usernames', username.toLowerCase()),
+      const usernameNormalizado = username.trim().toLowerCase();
+
+      if (!usernameNormalizado) return false;
+
+      const usernamesRef = collection(this.firestore, 'usernames');
+      const usernameQuery = query(
+        usernamesRef,
+        where('username', '==', usernameNormalizado),
       );
-      return !snap.exists();
+
+      const snap = await getDocs(usernameQuery);
+
+      // Na edição, o próprio username atual não conta como ocupado.
+      return !snap.docs.some((d) => d.id !== uidAtual);
     });
   }
 
@@ -128,6 +140,44 @@ export class FirebaseService {
     return runInInjectionContext(this.injector, async () => {
       const snap = await getDoc(doc(this.firestore, 'users', uid));
       return snap.exists() ? snap.data() : null;
+    });
+  }
+
+  async atualizarPerfil( uid: string, dados:{nome: string; username: string; nascimento: string;}, ): Promise<void> {
+    return runInInjectionContext(this.injector, async () => {
+      const usernameNormalizado = dados.username.trim().toLowerCase();
+
+      const disponivel = await this.usernameDisponivel(
+        usernameNormalizado,
+        uid,
+      );
+
+      if (!disponivel) {
+        throw { code: 'username-already-in-use' };
+      }
+
+      const batch = writeBatch(this.firestore);
+
+      batch.set(
+        doc(this.firestore, 'users', uid),
+        {
+          nome: dados.nome.trim(),
+          username: usernameNormalizado,
+          nascimento: dados.nascimento,
+        },
+        { merge: true },
+      );
+
+      batch.set(
+        doc(this.firestore, 'usernames', uid),
+        {
+          uid,
+          username: usernameNormalizado,
+        },
+        { merge: true },
+      );
+
+      await batch.commit();
     });
   }
 
@@ -822,16 +872,19 @@ export class FirebaseService {
   }
 
   // Mecânica de Avatar
-
-  // Define o cubo como foto de perfil. Só vale pra cubos que o usuário já tem.
-  // Grava só o avatarCuboId; a imagem é resolvida ao carregar o usuário (AuthService),
-  // então mudar o imagemUrl no catálogo atualiza todos os avatares.
   async definirAvatar(uid: string, cuboId: string): Promise<void> {
     return runInInjectionContext(this.injector, async () => {
-      const meuCubo = await getDoc(doc(this.firestore, 'users', uid, 'cubos', cuboId));
-      if (!meuCubo.exists()) throw { code: 'cubo-nao-obtido' };
+      const meuCubo = await getDoc(
+        doc(this.firestore, 'users', uid, 'cubos', cuboId),
+      );
 
-      await updateDoc(doc(this.firestore, 'users', uid), { avatarCuboId: cuboId });
+      if (!meuCubo.exists()) {
+        throw { code: 'cubo-nao-obtido' };
+      }
+
+      await updateDoc(doc(this.firestore, 'users', uid), {
+        cuboEquipado: cuboId,
+      });
     });
   }
 

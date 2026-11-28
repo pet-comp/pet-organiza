@@ -44,7 +44,18 @@
       </div>
 
       <div class="btn-wrapper">
-        <app-organiza-button label="Usar como Avatar"></app-organiza-button>
+        <app-organiza-button
+          *ngIf="!isSelectedAvatar"
+          label="Usar como Avatar"
+          [disabled]="isSavingAvatar"
+          (onClick)="usarComoAvatar()"
+        ></app-organiza-button>
+
+        <app-organiza-button
+          *ngIf="isSelectedAvatar"
+          label="Selecionado"
+          [disabled]="true"
+        ></app-organiza-button>
       </div>
     </div>
 

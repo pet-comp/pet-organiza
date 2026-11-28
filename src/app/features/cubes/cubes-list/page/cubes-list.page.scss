@@ -235,18 +235,85 @@
   justify-content: center;
   z-index: 9999;
   backdrop-filter: blur(5px);
+  animation: fadeInOverlay 0.3s ease-out both; // suaviza a troca palco -> card
+}
+
+// Camada onde o confete é desenhado: fica entre o fundo escuro e o card/cubo
+.camada-confete {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
 }
 
 .unlock-card {
-  background: #E6E9F2;
   border-radius: 20px;
   padding: 40px 20px;
   width: 90%;
   max-width: 350px;
   text-align: center;
   position: relative;
-  overflow: hidden;
-  animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  z-index: 2; // acima da camada de confete
+
+  // Sem recorte enquanto só o cubo aparece (o brilho dele passa dos limites do card);
+  // quando o card entra, o recorte fecha em volta.
+  clip-path: inset(-600px round 20px);
+  transition: clip-path 0.5s ease;
+
+  // Fundo do card: começa invisível e aparece "atrás" do cubo
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: 20px;
+    background: #E6E9F2;
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  // Textos e botão: escondidos até o card aparecer
+  .revelacao {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(14px);
+    pointer-events: none;
+  }
+
+  .cube-animation-wrapper .revelacao {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+
+  &.fase-card {
+    clip-path: inset(0 round 20px);
+
+    &::before {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .revelacao {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+      pointer-events: auto;
+      transition: opacity 0.45s ease 0.15s, transform 0.45s ease 0.15s;
+    }
+
+    // o cubo "assenta" no tamanho normal quando o card entra
+    .cube-animation-wrapper .cube-image-container {
+      transform: scale(1);
+    }
+  }
 
   .cube-animation-wrapper {
     position: relative;
@@ -264,6 +331,10 @@
       display: flex;
       justify-content: center;
       align-items: center;
+      // começa grande (cubo sozinho na tela) e assenta quando o card aparece
+      transform: scale(1.4);
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: cuboEntra 0.75s cubic-bezier(0.175, 0.885, 0.32, 1.275) backwards;
     }
 
     p {
@@ -377,15 +448,25 @@
   color: #0d6b38;
 }
 
-@keyframes popIn {
+@keyframes fadeInOverlay {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cuboEntra {
   0% {
     opacity: 0;
-    transform: scale(0.5) translateY(50px);
+    transform: scale(0.1) rotate(-30deg);
   }
 
   100% {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: scale(1.4) rotate(0deg);
   }
 }
 
@@ -550,4 +631,152 @@
   text-align: center;
   margin: 10px;
   margin-top: 30px;
+}
+
+// ---------- Card de confirmação da compra ----------
+.confirm-card {
+  background: #E6E9F2;
+  border-radius: 20px;
+  padding: 28px 20px 20px;
+  width: 90%;
+  max-width: 350px;
+  text-align: center;
+  animation: popConfirm 0.3s ease-out both;
+
+  h2 {
+    color: #0d6b38;
+    font-size: 22px;
+    margin: 0 0 12px;
+    font-family: "Montserrat Bold";
+  }
+
+  .confirm-box-img {
+    width: 110px;
+    height: 110px;
+    object-fit: contain;
+    margin-bottom: 8px;
+  }
+
+  .confirm-box-name {
+    font-family: "Montserrat Bold";
+    font-size: 18px;
+    color: #0d6b38;
+    margin: 0 0 4px;
+  }
+
+  .confirm-box-desc {
+    font-family: "Montserrat Medium";
+    font-size: 13px;
+    color: #6b7280;
+    margin: 0 0 14px;
+  }
+
+  .confirm-lines {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 6px 14px;
+    margin: 14px 0;
+  }
+
+  .confirm-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    font-family: "Montserrat Medium";
+    font-size: 15px;
+    color: #3b4256;
+
+    & + .confirm-line {
+      border-top: 1px solid #e5e7eb;
+    }
+
+    &.confirm-total {
+      font-family: "Montserrat Bold";
+      color: #0d6b38;
+
+      &.insuficiente {
+        color: #c62828;
+      }
+    }
+  }
+
+  .confirm-value {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: "Montserrat Bold";
+  }
+
+  .confirm-edges {
+    width: 20px;
+    height: 20px;
+  }
+
+  .confirm-aviso {
+    font-family: "Montserrat Medium";
+    font-size: 13px;
+    color: #c62828;
+    margin: 0 0 12px;
+  }
+
+  .confirm-actions {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+
+    .unlock-btn {
+      flex: 1;
+      width: auto;
+    }
+  }
+
+  .cancel-btn {
+    flex: 1;
+    background: transparent;
+    color: #0d6b38;
+    border: 2px solid #0d6b38;
+    border-radius: 8px;
+    padding: 5px;
+    font-family: "Montserrat Bold";
+    font-size: 16px;
+    cursor: pointer;
+
+    &:active {
+      opacity: 0.7;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+}
+
+@keyframes popConfirm {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .confirm-card {
+    animation: none !important;
+  }
+
+
+  .unlock-card,
+  .unlock-card::before,
+  .unlock-card .revelacao,
+  .unlock-card .cube-image-container {
+    animation: none !important;
+    transition: none !important;
+  }
 }

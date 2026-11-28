@@ -4,10 +4,9 @@ export interface UserProfile {
   username: string;
   email: string;
   birthDate?: string;
-  collectionLevel: number;
+  totalCubos: number;
   arestas: number;
-  equippedCube?: string;
-  avatarUrl?: string;
+  cuboEquipado: string;
   dailyReward?: boolean;
   lastDailyRewardDate?: string;
 }
@@ -19,4 +18,3 @@ export interface AppSettings {
   soundEffects: boolean;
   language: string;
 }
-

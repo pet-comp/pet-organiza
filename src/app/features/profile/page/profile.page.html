@@ -1,18 +1,23 @@
 <ion-content [fullscreen]="true" class="custom-background">
-  <div class="profile-container">
 
-    <!-- Top Header Bar -->
-    <header class="header-area">
-      <ion-icon name="chevron-back" class="back-icon" (click)="goBack()"></ion-icon>
-      <h1 class="header-title">Meu Perfil</h1>
-      <ion-icon name="log-out-outline" class="quick-logout-icon" (click)="confirmLogout()"></ion-icon>
-    </header>
+  <!-- Top Header Bar -->
+  <header class="header-area">
+    <ion-icon name="chevron-back" class="back-icon" (click)="goBack()"></ion-icon>
+    <h1 class="header-title">Meu Perfil</h1>
+    <ion-icon name="log-out-outline" class="quick-logout-icon" (click)="confirmLogout()"></ion-icon>
+  </header>
+
+  <div class="profile-container">
 
     <!-- User Hero Card -->
     <div class="hero-card">
       <div class="avatar-wrapper">
         <div class="avatar-ring">
-          <img [src]="user.avatarUrl" [alt]="user.name" class="avatar-img">
+          <img
+            [src]="avatarImageUrl"
+            [alt]="user.name"
+            class="avatar-img"
+          >
         </div>
       </div>
 
@@ -21,9 +26,10 @@
 
       <div class="badges-row">
         <div class="level-pill">
-          <ion-icon name="trophy" class="pill-icon"></ion-icon>
-          <span>Coleção Nível {{ user.collectionLevel }}</span>
+          <ion-icon name="cube-outline" class="pill-icon"></ion-icon>
+          <span>{{ user.totalCubos }} cubos</span>
         </div>
+
         <div class="balance-pill">
           <img src="assets/edges.svg" alt="Arestas" class="edges-icon">
           <span>{{ user.arestas }} arestas</span>
@@ -37,61 +43,127 @@
         <div class="section-icon-bg">
           <ion-icon name="person-outline" class="section-icon"></ion-icon>
         </div>
+
         <div>
           <h2 class="section-title">Informações Pessoais</h2>
-          <p class="section-subtitle">Visualize e altere seus dados cadastrais</p>
+          <p class="section-subtitle">
+            Visualize e altere seus dados cadastrais
+          </p>
         </div>
       </div>
 
       <div class="form-fields">
+
+        <!-- Nome -->
         <div class="input-group">
           <label class="input-label">Nome Completo</label>
-          <app-organiza-input
-            icon="assets/icons/user.svg"
-            placeholder="Seu nome completo"
-            [value]="user.name"
-            (valueChange)="user.name = $event">
-          </app-organiza-input>
+
+          <div class="profile-field-box" [class.editing-field]="isEditing">
+            <app-organiza-input
+              *ngIf="isEditing; else nomeVisualizacao"
+              icon="assets/icons/user.svg"
+              placeholder="Seu nome completo"
+              [value]="user.name"
+              (valueChange)="onNomeChange($event)"
+              (blur)="onNomeBlur()">
+            </app-organiza-input>
+
+            <ng-template #nomeVisualizacao>
+              <p class="profile-field-value">{{ user.name }}</p>
+            </ng-template>
+          </div>
+
+          <small class="field-error" *ngIf="isEditing && erros['nome']">
+            {{ erros['nome'] }}
+          </small>
         </div>
 
+        <!-- Username -->
         <div class="input-group">
           <label class="input-label">Nome de Usuário</label>
-          <app-organiza-input
-            icon="assets/icons/user.svg"
-            placeholder="Nome de usuário"
-            [value]="user.username"
-            (valueChange)="user.username = $event">
-          </app-organiza-input>
+
+          <div class="profile-field-box" [class.editing-field]="isEditing">
+            <app-organiza-input
+              *ngIf="isEditing; else usernameVisualizacao"
+              icon="assets/icons/user.svg"
+              placeholder="Nome de usuário"
+              [value]="user.username"
+              (valueChange)="onUsernameChange($event)"
+              (blur)="onUsernameBlur()">
+            </app-organiza-input>
+
+            <ng-template #usernameVisualizacao>
+              <p class="profile-field-value">@{{ user.username }}</p>
+            </ng-template>
+          </div>
+
+          <small class="field-error" *ngIf="isEditing && erros['username']">
+            {{ erros['username'] }}
+          </small>
         </div>
 
+        <!-- E-mail -->
         <div class="input-group">
           <label class="input-label">E-mail</label>
-          <app-organiza-input
-            icon="assets/icons/mail.svg"
-            type="email"
-            placeholder="Seu e-mail"
-            [value]="user.email"
-            (valueChange)="user.email = $event">
-          </app-organiza-input>
+          <div class="profile-field-box">
+            <p class="profile-field-value">{{ user.email }}</p>
+          </div>
         </div>
 
+        <!-- Data de nascimento -->
         <div class="input-group">
           <label class="input-label">Data de Nascimento</label>
-          <app-organiza-input
-            icon="assets/icons/cake.svg"
-            placeholder="DD/MM/AAAA"
-            [value]="user.birthDate || ''"
-            (valueChange)="user.birthDate = $event">
-          </app-organiza-input>
+
+          <div class="profile-field-box" [class.editing-field]="isEditing">
+            <app-organiza-input
+              *ngIf="isEditing; else nascimentoVisualizacao"
+              icon="assets/icons/cake.svg"
+              placeholder="DD/MM/AAAA"
+              [value]="user.birthDate || ''"
+              (valueChange)="onNascimentoChange($event)"
+              (blur)="onNascimentoBlur()">
+            </app-organiza-input>
+
+            <ng-template #nascimentoVisualizacao>
+              <p class="profile-field-value">
+                {{ user.birthDate || 'Não informado' }}
+              </p>
+            </ng-template>
+          </div>
+
+          <small class="field-error" *ngIf="isEditing && erros['nascimento']">
+            {{ erros['nascimento'] }}
+          </small>
         </div>
+
       </div>
 
       <div class="action-btn-wrapper">
+
         <app-organiza-button
-          label="Salvar Alterações"
+          *ngIf="!isEditing"
+          label="Editar Informações"
           type="button"
-          (onClick)="saveChanges()">
+          (onClick)="startEditing()">
         </app-organiza-button>
+
+        <ng-container *ngIf="isEditing">
+          <app-organiza-button
+            label="Salvar Alterações"
+            type="button"
+            [disabled]="isSaving"
+            (onClick)="saveChanges()">
+          </app-organiza-button>
+
+          <button
+            class="cancel-btn"
+            type="button"
+            (click)="cancelEditing()"
+            [disabled]="isSaving">
+            Cancelar
+          </button>
+        </ng-container>
+
       </div>
     </section>
 

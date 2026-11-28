@@ -1,0 +1,353 @@
+:host {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999;
+  display: block;
+}
+
+// o cubo aparece por cima; o palco esmaece por baixo dele (a página liga a classe)
+:host(.saindo) {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 65%, rgba(24, 26, 44, 0.94), rgba(0, 0, 0, 0.97));
+  animation: escurecer 0.5s ease-out both;
+}
+
+// Holofote: acende de cima pra baixo (com uma leve piscada de lâmpada)
+.spotlight {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 92vw;
+  max-width: 540px;
+  height: 66vh;
+  transform: translateX(-50%) scaleY(0);
+  transform-origin: top center;
+  // feixe em cone terminando numa base redonda (arco elíptico na parte de baixo)
+  clip-path: polygon(45% 0, 55% 0, 100% 90%,
+      98.3% 92.59%, 93.3% 95%, 85.36% 97.07%, 75% 98.66%, 62.94% 99.66%, 50% 100%,
+      37.06% 99.66%, 25% 98.66%, 14.64% 97.07%, 6.7% 95%, 1.7% 92.59%, 0 90%);
+  background: linear-gradient(180deg,
+      rgba(255, 244, 200, 0) 0%,
+      rgba(255, 244, 200, 0.14) 40%,
+      rgba(255, 244, 200, 0.42) 100%);
+  pointer-events: none;
+  animation: ligarHolofote 1s 0.35s ease-out forwards;
+
+  // poça de luz no chão: elipse com o mesmo contorno da base do feixe
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 20%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(255, 244, 200, 0.4), rgba(255, 244, 200, 0.12) 70%);
+  }
+}
+
+.centro {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.box-wrap {
+  position: relative;
+  width: min(58vw, 250px);
+  cursor: pointer;
+  opacity: 0;
+  animation:
+    caixaEntra 0.6s 0.95s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards,
+    flutuar 3s 1.6s ease-in-out infinite;
+
+  .box-img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+  }
+
+  // luz no chão, embaixo da caixa
+  .box-glow {
+    position: absolute;
+    left: 50%;
+    bottom: -22px;
+    width: 130%;
+    height: 46px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(255, 244, 200, 0.55), rgba(255, 244, 200, 0) 70%);
+  }
+}
+
+.dica {
+  margin: 38px 0 0 0;
+  color: #ffffff;
+  font-family: "Montserrat Bold";
+  font-size: 16px;
+  letter-spacing: 0.5px;
+  text-align: center;
+  opacity: 0;
+  animation: pulsarDica 1.6s 1.9s ease-in-out infinite;
+}
+
+// Fases depois do toque
+.stage.tremendo .box-wrap {
+  animation: tremer 0.45s linear both;
+}
+
+.stage.tremendo .dica,
+.stage.estourou .dica {
+  animation: none;
+  opacity: 0;
+}
+
+// Piscada branca a cada toque. Duas animações idênticas, alternadas pelo componente,
+// pra reiniciar mesmo com toques rápidos.
+.box-wrap .box-img {
+  &.pisca-a {
+    animation: piscarBrancoA 0.35s ease-out;
+  }
+
+  &.pisca-b {
+    animation: piscarBrancoB 0.35s ease-out;
+  }
+}
+
+.stage.estourou {
+  .box-wrap {
+    animation: estourar 0.4s ease-in forwards;
+  }
+
+  .dica {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.flash {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  animation: clarao 0.55s ease-out;
+}
+
+@keyframes escurecer {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ligarHolofote {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scaleY(0.15);
+  }
+
+  25% {
+    opacity: 0.6;
+    transform: translateX(-50%) scaleY(0.6);
+  }
+
+  38% {
+    opacity: 0.15;
+    transform: translateX(-50%) scaleY(0.7);
+  }
+
+  60% {
+    opacity: 0.95;
+    transform: translateX(-50%) scaleY(1);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) scaleY(1);
+  }
+}
+
+@keyframes caixaEntra {
+  0% {
+    opacity: 0;
+    transform: translateY(-40px) scale(0.6);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes flutuar {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+
+  50% {
+    transform: translateY(-10px) rotate(1.5deg);
+  }
+}
+
+@keyframes pulsarDica {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes tremer {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+
+  15% {
+    opacity: 1;
+    transform: translate(-7px, 2px) rotate(-5deg) scale(1.03);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translate(7px, -2px) rotate(5deg) scale(1.06);
+  }
+
+  45% {
+    opacity: 1;
+    transform: translate(-9px, 3px) rotate(-7deg) scale(1.09);
+  }
+
+  60% {
+    opacity: 1;
+    transform: translate(9px, -3px) rotate(7deg) scale(1.12);
+  }
+
+  80% {
+    opacity: 1;
+    transform: translate(-6px, 2px) rotate(-5deg) scale(1.16);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(1.2);
+  }
+}
+
+@keyframes estourar {
+  0% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(2);
+  }
+}
+
+@keyframes piscarBrancoA {
+  0% {
+    filter: brightness(1) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+    transform: scale(1);
+  }
+
+  25% {
+    filter: brightness(9) drop-shadow(0 0 26px rgba(255, 255, 255, 0.95));
+    transform: scale(1.1);
+  }
+
+  100% {
+    filter: brightness(1) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+    transform: scale(1);
+  }
+}
+
+@keyframes piscarBrancoB {
+  0% {
+    filter: brightness(1) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+    transform: scale(1);
+  }
+
+  25% {
+    filter: brightness(9) drop-shadow(0 0 26px rgba(255, 255, 255, 0.95));
+    transform: scale(1.1);
+  }
+
+  100% {
+    filter: brightness(1) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+    transform: scale(1);
+  }
+}
+
+@keyframes clarao {
+  0% {
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 0.85;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+// Quem pediu "reduzir movimento": sem animações, tudo já aparece no lugar
+@media (prefers-reduced-motion: reduce) {
+  .stage,
+  .spotlight,
+  .box-wrap,
+  .dica,
+  .flash,
+  .box-img {
+    animation: none !important;
+  }
+
+  .spotlight {
+    transform: translateX(-50%) scaleY(1);
+  }
+
+  .box-wrap,
+  .dica {
+    opacity: 1;
+  }
+
+  .stage.estourou .box-wrap {
+    opacity: 0;
+  }
+}

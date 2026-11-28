@@ -1,9 +1,10 @@
+
 <ion-content class="ion-padding custom-background">
   <div class="user-header clickable" (click)="navigateToProfile()">
     <div class="avatar-wrapper">
       <div class="avatar-ring">
         <img
-          [src]="user()?.avatarUrl || 'assets/cubes/pet_cube.svg'"
+          [src]="avatarImageUrl() || 'assets/cubes/pet_cube.svg'"
           [alt]="user()?.name || 'Avatar'"
           class="avatar-img"
         />

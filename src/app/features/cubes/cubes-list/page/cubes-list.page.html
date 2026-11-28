@@ -48,7 +48,7 @@
         <p class="box-text">{{ caixa.nome }}</p>
         <img [src]="caixa.img" [alt]="caixa.nome" class="box-card-image">
         <p class="box-description">{{ caixa.descricao }}</p>
-        <button class="unlock-btn" (click)="abrirCaixa(caixa)" [disabled]="abrindo || !config.roletaAtiva">
+        <button class="unlock-btn" (click)="pedirConfirmacao(caixa)" [disabled]="abrindo || !config.roletaAtiva">
           <p class="button-text">Comprar caixa:</p>
           <div class="edges-container"><img src="assets/edges.svg" alt="Arestas" class="edges-inlinetext-icon">{{
             caixa.preco }}
@@ -99,31 +99,79 @@
     </ng-template>
   </ng-container>
 
-  <div class="custom-overlay" *ngIf="showUnlockCard && unlockedCube">
-    <div class="unlock-card">
+  <!-- Confirmação antes de comprar (montada no <body> pra cobrir também a barra superior) -->
+  <div class="custom-overlay" appBodyPortal *ngIf="caixaParaConfirmar as caixa" (click)="cancelarCompra()">
+    <div class="confirm-card" (click)="$event.stopPropagation()">
+      <h2>Comprar esta caixa?</h2>
+      <img [src]="caixa.img" [alt]="caixa.nome" class="confirm-box-img">
+      <p class="confirm-box-name">{{ caixa.nome }}</p>
+      <p class="confirm-box-desc" *ngIf="caixa.descricao">{{ caixa.descricao }}</p>
+
+      <div class="confirm-lines">
+        <div class="confirm-line">
+          <span>Preço</span>
+          <span class="confirm-value"><img src="assets/edges.svg" alt="Arestas" class="confirm-edges">{{ caixa.preco }}</span>
+        </div>
+        <div class="confirm-line">
+          <span>Seu saldo</span>
+          <span class="confirm-value"><img src="assets/edges.svg" alt="Arestas" class="confirm-edges">{{ arestasSaldo }}</span>
+        </div>
+        <div class="confirm-line confirm-total" [class.insuficiente]="saldoInsuficiente">
+          <span>Saldo depois</span>
+          <span class="confirm-value"><img src="assets/edges.svg" alt="Arestas" class="confirm-edges">{{ saldoDepoisDaCompra }}</span>
+        </div>
+      </div>
+
+      <p class="confirm-aviso" *ngIf="saldoInsuficiente">Arestas insuficientes para esta caixa.</p>
+
+      <div class="confirm-actions">
+        <button class="cancel-btn" (click)="cancelarCompra()" [disabled]="abrindo">Cancelar</button>
+        <button class="unlock-btn" (click)="confirmarCompra()"
+          [disabled]="abrindo || saldoInsuficiente || !config.roletaAtiva">
+          <p class="button-text">{{ abrindo ? 'Comprando...' : 'Comprar' }}</p>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Palco da abertura: aparece depois da compra confirmada. Quando a caixa estoura, o cubo aparece
+       por cima dele e ele esmaece (palcoSaindo) antes de sair -->
+  <app-cube-box-stage appBodyPortal *ngIf="palcoAberto" [class.saindo]="palcoSaindo" [imagem]="palcoImagem" [nome]="palcoNome"
+    (aberta)="aoAbrirCaixa()"></app-cube-box-stage>
+
+  <!-- Revelação: 1) só o cubo  2) confete atrás dele  3) o card aparece (fasePremio). Toque pula pro card. -->
+  <div class="custom-overlay" appBodyPortal *ngIf="showUnlockCard && unlockedCube" (click)="pularParaCard()">
+    <!-- o confete é desenhado aqui dentro: fica atrás do card/cubo -->
+    <div class="camada-confete" #camadaConfete></div>
+
+    <div class="unlock-card" [class.fase-card]="fasePremio === 'card'">
       <div class="cube-animation-wrapper">
-        <div class="cube-image-container">
+        <div class="cube-image-container" #cuboImg>
           <div [class]="unlockedCube.rarity + '-glow-effect-bg'"></div>
           <img [src]="unlockedCube.img" [alt]="unlockedCube.name" class="animated-cube-img"
             (error)="onImgError($event)">
         </div>
-        <p [class]="unlockedCube.rarity + '-text'">{{ unlockedCube.rarityName }}</p>
-        <p *ngIf="unlockedCubeLeveledUp" class="unlock-message">Subiu de nível!</p>
-        <p *ngIf="unlockedCubeIsRepeated && !unlockedCubeLeveledUp" class="unlock-message">+100 XP</p>
-        <p *ngIf="!unlockedCubeIsRepeated" class="unlock-message">Novo!🎉</p>
-        <p *ngIf="unlockedCubeNewCollection" class="collection-message">Nova coleção desbloqueada!</p>
-        <p class="collection-name">{{ unlockedCubeCollectionName }}</p>
-        <div class="xp-bar-wrapper" *ngIf="unlockedCubeIsRepeated">
-          <div class="xp-bar">
-            <div class="xp-fill" [style.width]="unlockedCubeLeveledUp ? '100%' : (unlockedCube.xp / 1000) * 100 + '%' ">
+        <div class="revelacao">
+          <p [class]="unlockedCube.rarity + '-text'">{{ unlockedCube.rarityName }}</p>
+          <p *ngIf="unlockedCubeLeveledUp" class="unlock-message">Subiu de nível!</p>
+          <p *ngIf="unlockedCubeIsRepeated && !unlockedCubeLeveledUp" class="unlock-message">+100 XP</p>
+          <p *ngIf="!unlockedCubeIsRepeated" class="unlock-message">Novo!🎉</p>
+          <p *ngIf="unlockedCubeNewCollection" class="collection-message">Nova coleção desbloqueada!</p>
+          <p class="collection-name">{{ unlockedCubeCollectionName }}</p>
+          <div class="xp-bar-wrapper" *ngIf="unlockedCubeIsRepeated">
+            <div class="xp-bar">
+              <div class="xp-fill" [style.width]="unlockedCubeLeveledUp ? '100%' : (unlockedCube.xp / 1000) * 100 + '%' ">
+              </div>
             </div>
+            <p class="xp-text">{{ unlockedCubeLeveledUp ? '1000/1000 XP' : unlockedCube.xp + '/1000 XP' }}</p>
           </div>
-          <p class="xp-text">{{ unlockedCubeLeveledUp ? '1000/1000 XP' : unlockedCube.xp + '/1000 XP' }}</p>
         </div>
       </div>
-      <h2>Parabéns!</h2>
-      <p>Você desbloqueou o <span class="unlocked-cube-name">{{ unlockedCube.name }}</span></p>
-      <app-organiza-button label="Confirmar" type="button" (click)="closeUnlockAnimation()"></app-organiza-button>
+      <div class="revelacao">
+        <h2>Parabéns!</h2>
+        <p>Você desbloqueou o <span class="unlocked-cube-name">{{ unlockedCube.name }}</span></p>
+        <app-organiza-button label="Confirmar" type="button" (click)="closeUnlockAnimation()"></app-organiza-button>
+      </div>
     </div>
   </div>
 </ion-content>

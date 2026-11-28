@@ -1,26 +1,43 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
 .input-wrapper {
   display: flex;
   align-items: center;
-  background: var(--input-background);
-  border-radius: 15px;
-  padding: 15px 16px;
+  box-sizing: border-box;
+
   width: 100%;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
-  transition: 0.2s;
+  min-height: 48px;
+
+  background: #ffffff;
+  border: 1.5px solid #a3b5a8;
+  border-radius: 12px;
+
+  padding: 0 12px;
+  box-shadow: none;
+  transition: background 0.2s ease, border-color 0.2s ease;
 
   img.input-icon {
-    height: 28px;
-    width: 28px;
+    height: 24px;
+    width: 24px;
     margin-right: 12px;
+    flex-shrink: 0;
   }
 
   input {
     flex: 1;
+    min-width: 0;
+    width: 100%;
+
     border: none;
+    outline: none;
     background: transparent;
+
     font-family: 'Montserrat Medium';
     font-size: 15px;
-    color: #555;
+    color: #1e293b;
 
     &::placeholder {
       color: #999;
